@@ -1,0 +1,65 @@
+#!/bin/bash
+#SBATCH --job-name=summarize_args
+#SBATCH --output=summarize_args_%j.log
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=6G
+#SBATCH --time=00:30:00
+
+set -e
+
+source ~/shared/anaconda3/etc/profile.d/conda.sh
+conda activate argnorm_env
+
+python << 'EOF'
+import pandas as pd
+from pathlib import Path
+
+infile = Path.home() / "shared/normalized/master_arg_comparison.tsv"
+outdir = Path.home() / "shared/normalized/summary_tables"
+outdir.mkdir(exist_ok=True)
+
+df = pd.read_csv(infile, sep="\t", low_memory=False)
+
+# Standardize sample names
+df["sample_clean"] = (
+    df["sample"]
+    .str.replace("_1_trimmed", "", regex=False)
+    .str.replace("_R1_trimmed", "", regex=False)
+    .str.replace("_R2_trimmed", "", regex=False)
+    .str.replace("_R1_001_trimmed", "", regex=False)
+    .str.replace("_R1_renamed_trimmed", "", regex=False)
+)
+
+# Remove zero abundance rows for ARGs-OAP only
+df["abundance_num"] = pd.to_numeric(df["abundance"], errors="coerce")
+df_present = df[
+    (df["tool"] != "ARGs-OAP") |
+    (df["abundance_num"] > 0)
+].copy()
+
+# Unique ARG/ARO counts by tool and origin
+summary = (
+    df_present
+    .dropna(subset=["ARO"])
+    .groupby(["origin", "tool"])["ARO"]
+    .nunique()
+    .reset_index(name="unique_AROs")
+)
+
+summary.to_csv(outdir / "unique_AROs_by_origin_tool.tsv", sep="\t", index=False)
+
+# Unique ARG/ARO counts by tool and sample
+sample_summary = (
+    df_present
+    .dropna(subset=["ARO"])
+    .groupby(["origin", "sample_clean", "tool"])["ARO"]
+    .nunique()
+    .reset_index(name="unique_AROs")
+)
+
+sample_summary.to_csv(outdir / "unique_AROs_by_sample_tool.tsv", sep="\t", index=False)
+
+print("Saved summary tables to:", outdir)
+print(summary)
+EOF

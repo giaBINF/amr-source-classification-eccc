@@ -1,0 +1,58 @@
+#!/bin/bash
+#SBATCH --job-name=reshape_argsoap
+#SBATCH --output=reshape_argsoap_%j.log
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=00:30:00
+
+set -e
+
+source ~/shared/anaconda3/etc/profile.d/conda.sh
+conda activate argnorm_env
+
+python << 'EOF'
+import pandas as pd
+from pathlib import Path
+
+input_root = Path.home() / "shared/subset_args"
+output_file = Path.home() / "shared/normalized/argsoap_normalized_cell_long.tsv"
+
+all_tables = []
+
+for file in input_root.glob("*_stage2/normalized_cell.gene.txt"):
+    origin = file.parent.name.replace("_stage2", "")
+
+    print(f"Processing {origin}")
+
+    df = pd.read_csv(file, sep="\t")
+
+    long_df = df.melt(
+        id_vars="gene",
+        var_name="sample",
+        value_name="abundance"
+    )
+
+    long_df["origin"] = origin
+    long_df["tool"] = "ARGs-OAP"
+
+    long_df = long_df[
+        ["origin", "sample", "tool", "gene", "abundance"]
+    ]
+
+    all_tables.append(long_df)
+
+final = pd.concat(all_tables, ignore_index=True)
+
+final.to_csv(
+    output_file,
+    sep="\t",
+    index=False
+)
+
+print(f"\nSaved: {output_file}")
+print(f"Rows: {len(final)}")
+print(f"Samples: {final['sample'].nunique()}")
+print(f"Origins: {final['origin'].nunique()}")
+
+EOF

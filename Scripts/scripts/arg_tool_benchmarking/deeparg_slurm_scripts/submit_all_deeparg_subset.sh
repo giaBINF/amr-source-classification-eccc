@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+
+sbatch run_deeparg_subset_goose.sh
+sbatch run_deeparg_subset_bison.sh
+sbatch run_deeparg_subset_cattle.sh
+sbatch run_deeparg_subset_chicken.sh
+sbatch run_deeparg_subset_human.sh
+sbatch run_deeparg_subset_flooding.sh
+sbatch run_deeparg_subset_lake.sh
+sbatch run_deeparg_subset_lake_testing.sh
+sbatch run_deeparg_subset_sewage_eff.sh
+sbatch run_deeparg_subset_sewage_inf.sh
+sbatch run_deeparg_subset_swine.sh
